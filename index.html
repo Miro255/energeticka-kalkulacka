@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Energetická kalkulačka & optimalizátor úspor</title>
+  <!-- Tailwind CSS pre moderný responzívny dizajn -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Font Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f4f6f8;
+      color: #1e293b;
+    }
+    /* Jemný styling pre range slidery */
+    input[type="range"] {
+      accent-color: #0f766e;
+    }
+    /* Štýly pre tlač / uloženie do PDF na obhliadke */
+    @media print {
+      body {
+        background-color: #ffffff;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-break-inside-avoid {
+        break-inside: avoid;
+      }
+      .sticky-panel {
+        position: static !important;
+      }
+      .shadow-sm, .shadow-md, .shadow-lg {
+        box-shadow: none !important;
+        border: 1px solid #e2e8f0 !important;
+      }
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-teal-100 selection:text-teal-900">
+
+  <!-- Hlavná hlavička aplikácie -->
+  <header class="bg-white border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div>
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-50 text-teal-700 text-xs font-semibold mb-2">
+          <span class="w-2 h-2 rounded-full bg-teal-500"></span>
+          Smart Home & Home Assistant / Zigbee
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+          Energetická kalkulačka &amp; optimalizátor úspor
+        </h1>
+        <p class="text-sm text-slate-500 mt-1">
+          Orientačný výpočet tepelných strát, nákladov na vykurovanie a potenciálu úspor pri zónovej regulácii.
+        </p>
+      </div>
+      <div class="no-print flex items-center gap-3">
+        <button id="btnReset" type="button" class="px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-sm font-medium hover:bg-slate-50 transition">
+          Obnoviť predvolené
+        </button>
+        <button id="btnPrint" type="button" class="px-4 py-2.5 rounded-xl bg-teal-700 text-white text-sm font-semibold hover:bg-teal-800 shadow-sm transition flex items-center gap-2">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+          </svg>
+          Vytlačiť / uložiť PDF
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hlavný obsah: 2-stĺpcový layout na desktope (vľavo formulár, vpravo sticky výsledky) -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+
+      <!-- ĽAVÝ STĹPEC: VSTUPNÉ PARAMETRE -->
+      <div class="lg:col-span-7 space-y-6">
+
+        <!-- 1. Základné údaje o objekte -->
+        <section class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm print-break-inside-avoid">
+          <div class="flex items-center gap-3 mb-5">
+            <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center font-bold text-sm">1</div>
+            <h2 class="text-lg font-semibold text-slate-900">Základné údaje o objekte</h2>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="area" class="block text-sm font-medium text-slate-700 mb-1">Úžitková plocha (m²)</label>
+              <input id="area" type="number" min="20" max="1000" step="5" value="120"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none">
+            </div>
+            <div>
+              <label for="ceilingHeight" class="block text-sm font-medium text-slate-700 mb-1">Výška stropu (m)</label>
+              <input id="ceilingHeight" type="number" min="2.0" max="5.0" step="0.1" value="2.6"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none">
+            </div>
+            <div class="sm:col-span-2 pt-2">
+              <div class="flex justify-between items-center mb-1.5">
+                <label for="targetTemp" class="text-sm font-medium text-slate-700">Požadovaná vnútorná teplota</label>
+                <span id="targetTempLabel" class="text-sm font-bold text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded-lg">21 °C</span>
+              </div>
+              <input id="targetTemp" type="range" min="18" max="24" step="0.5" value="21" class="w-full cursor-pointer">
+              <div class="flex justify-between text-xs text-slate-400 mt-1">
+                <span>18 °C (úsporne)</span>
+                <span>21 °C (štandard)</span>
+                <span>24 °C (teplo)</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. Konštrukcia a izolácia -->
+        <section class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm print-break-inside-avoid">
+          <div class="flex items-center gap-3 mb-5">
+            <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center font-bold text-sm">2</div>
+            <h2 class="text-lg font-semibold text-slate-900">Konštrukcia a izolácia</h2>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="wallType" class="block text-sm font-medium text-slate-700 mb-1">Obvodové murivo</label>
+              <select id="wallType" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white focus:ring-2 focus:ring-teal-500 outline-none">
+                <option value="brick" selected>Tehla</option>
+                <option value="aac">Pórobetón (napr. Ytong)</option>
+                <option value="concrete">Betón / panel</option>
+              </select>
+            </div>
+            <div>
+              <label for="wallThickness" class="block text-sm font-medium text-slate-700 mb-1">Hrúbka stien (cm)</label>
+              <input id="wallThickness" type="number" min="15" max="70" step="1" value="30"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
+            </div>
+            <div>
+              <label for="wallInsType" class="block text-sm font-medium text-slate-700 mb-1">Zateplenie stien</label>
+              <select id="wallInsType" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white focus:ring-2 focus:ring-teal-500 outline-none">
+                <option value="none">Žiadne</option>
+                <option value="eps" selected>Polystyrén (EPS)</option>
+                <option value="wool">Minerálna vata</option>
+              </select>
+            </div>
+            <div id="wallInsThicknessWrap">
+              <label for="wallInsThickness" class="block text-sm font-medium text-slate-700 mb-1">Hrúbka izolácie stien (cm)</label>
+              <input id="wallInsThickness" type="number" min="0" max="40" step="1" value="15"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
+            </div>
+            <div>
+              <label for="roofInsThickness" class="block text-sm font-medium text-slate-700 mb-1">Hrúbka izolácie stropu / strechy (cm)</label>
+              <input id="roofInsThickness" type="number" min="0" max="60" step="1" value="30"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
+            </div>
+            <div>
+              <label for="floorInsulated" class="block text-sm font-medium text-slate-700 mb-1">Zateplená podlaha</label>
+              <select id="floorInsulated" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white focus:ring-2 focus:ring-teal-500 outline-none">
+                <option value="yes" selected>Áno</option>
+                <option value="no">Nie</option>
+              </select>
+            </div>
+            <div id="floorInsThicknessWrap" class="sm:col-span-2">
+              <label for="floorInsThickness" class="block text-sm font-medium text-slate-700 mb-1">Hrúbka zateplenia podlahy (cm)</label>
+              <input id="floorInsThickness" type="number" min="0" max="30" step="1" value="10"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. Okná a solárne zisky -->
+        <section class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm print-break-inside-avoid">
+          <div class="flex items-center gap-3 mb-5">
+            <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center font-bold text-sm">3</div>
+            <h2 class="text-lg font-semibold text-slate-900">Okná a solárne zisky</h2>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="windowFrame" class="block text-sm font-medium text-slate-700 mb-1">Typ okien (rám)</label>
+              <select id="windowFrame" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white focus:ring-2 focus:ring-teal-500 outline-none">
+                <option value="plastic" selected>Plastové</option>
+                <option value="alu">Hliníkové</option>
+                <option value="wood">Drevené</option>
+                <option value="old">Staré okná</option>
+              </select>
+            </div>
+            <div>
+              <label for="windowGlass" class="block text-sm font-medium text-slate-700 mb-1">Zasklenie</label>
+              <select id="windowGlass" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white focus:ring-2 focus:ring-teal-500 outline-none">
+                <option value="triple" selected>Trojsklo</option>
+                <option value="double">Dvojsklo</option>
+                <option value="single">Jednoduché / staré</option>
+              </select>
+            </div>
+            <div class="sm:col-span-2">
+              <label for="windowArea" class="block text-sm font-medium text-slate-700 mb-1">Celková plocha okien a presklených dverí (m²)</label>
+              <input id="windowArea" type="number" min="4" max="150" step="1" value="22"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
+            </div>
+            <div>
+              <div class="flex justify-between items-center mb-1">
+                <label for="southShare" class="text-sm font-medium text-slate-700">Podiel okien na juh</label>
+                <span id="southShareLabel" class="text-xs font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md">40 %</span>
+              </div>
+              <input id="southShare" type="range" min="0" max="100" step="5" value="40" class="w-full cursor-pointer">
+            </div>
+            <div>
+              <div class="flex justify-between items-center mb-1">
+                <label for="eastShare" class="text-sm font-medium text-slate-700">Podiel okien na východ</label>
+                <span id="eastShareLabel" class="text-xs font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md">20 %</span>
+              </div>
+              <input id="eastShare" type="range" min="0" max="100" step="5" value="20" class="w-full cursor-pointer">
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. Kúrenie a zdroje energie -->
+        <section class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm print-break-inside-avoid">
+          <div class="flex items-center gap-3 mb-5">
+            <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center font-bold text-sm">4</div>
+            <h2 class="text-lg font-semibold text-slate-900">Kúrenie a zdroje energie</h2>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="heatSource" class="block text-sm font-medium text-slate-700 mb-1">Hlavný zdroj tepla</label>
+              <select id="heatSource" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white focus:ring-2 focus:ring-teal-500 outline-none">
+                <option value="gas" selected>Plyn (kondenzačný kotol)</option>
+                <option value="electric">Elektrina (priamovýhrev / elektrokotol)</option>
+                <option value="hp">Tepelné čerpadlo (TČ)</option>
+                <option value="mats">Elektrické rohože</option>
+                <option value="pellets">Peletky</option>
+                <option value="solid">Tuhé palivo / pec</option>
+              </select>
+            </div>
+            <div>
+              <label for="heatDistribution" class="block text-sm font-medium text-slate-700 mb-1">Druh prenosu tepla</label>
+              <select id="heatDistribution" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white focus:ring-2 focus:ring-teal-500 outline-none">
+                <option value="radiators">Radiátory</option>
+                <option value="underfloor" selected>Podlahové kúrenie</option>
+                <option value="combo">Kombinácia radiátory / podlahové</option>
+                <option value="mats">Elektrické rohože</option>
+              </select>
+            </div>
+            <div class="sm:col-span-2">
+              <label for="auxHeat" class="block text-sm font-medium text-slate-700 mb-1">Prídavné kúrenie</label>
+              <select id="auxHeat" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white focus:ring-2 focus:ring-teal-500 outline-none">
+                <option value="none" selected>Žiadne</option>
+                <option value="stove">Piecka</option>
+                <option value="fireplace">Krb</option>
+              </select>
+            </div>
+            <div class="sm:col-span-2 pt-1">
+              <span class="block text-sm font-medium text-slate-700 mb-2">Doplnkové zdroje energie</span>
+              <div class="flex flex-wrap gap-3">
+                <label class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer text-sm hover:bg-slate-100 transition">
+                  <input id="hasPV" type="checkbox" class="rounded text-teal-600 focus:ring-teal-500 w-4 h-4">
+                  Fotovoltika (FV)
+                </label>
+                <label class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer text-sm hover:bg-slate-100 transition">
+                  <input id="hasSolar" type="checkbox" class="rounded text-teal-600 focus:ring-teal-500 w-4 h-4">
+                  Solárne kolektory
+                </label>
+                <label class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer text-sm hover:bg-slate-100 transition">
+                  <input id="hasWind" type="checkbox" class="rounded text-teal-600 focus:ring-teal-500 w-4 h-4">
+                  Veterná turbína
+                </label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. Súčasné náklady a smart režim -->
+        <section class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm print-break-inside-avoid">
+          <div class="flex items-center gap-3 mb-5">
+            <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center font-bold text-sm">5</div>
+            <h2 class="text-lg font-semibold text-slate-900">Súčasné náklady a smart režim</h2>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="currentMonthlyCost" class="block text-sm font-medium text-slate-700 mb-1">Súčasné mesačné platby spolu (€/mes.)</label>
+              <input id="currentMonthlyCost" type="number" min="0" max="5000" step="10" value="180"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
+            </div>
+            <div>
+              <label for="currentAnnualKwh" class="block text-sm font-medium text-slate-700 mb-1">Ročná spotreba kúrenia (kWh/rok, voliteľné)</label>
+              <input id="currentAnnualKwh" type="number" min="0" max="100000" step="100" placeholder="Automatický odhad"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
+            </div>
+
+            <!-- Inteligentný útlm cez deň -->
+            <div class="sm:col-span-2 mt-2 p-4 rounded-xl bg-teal-50/70 border border-teal-100">
+              <div class="flex items-center justify-between gap-4">
+                <div>
+                  <span class="block text-sm font-semibold text-teal-900">Inteligentný režim / útlm cez deň</span>
+                  <span class="block text-xs text-teal-700">Zníženie teploty počas práce alebo keď sú hostia na lyžovačke.</span>
+                </div>
+                <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                  <input id="smartEnabled" type="checkbox" checked class="sr-only peer">
+                  <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-teal-600"></div>
+                </label>
+              </div>
+              <div id="smartControls" class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4 pt-3 border-t border-teal-200/60">
+                <div>
+                  <div class="flex justify-between items-center mb-1">
+                    <label for="setbackHours" class="text-xs font-medium text-teal-900">Dĺžka útlmu denne</label>
+                    <span id="setbackHoursLabel" class="text-xs font-bold text-teal-800">8 hod.</span>
+                  </div>
+                  <input id="setbackHours" type="range" min="2" max="16" step="1" value="8" class="w-full cursor-pointer">
+                </div>
+                <div>
+                  <div class="flex justify-between items-center mb-1">
+                    <label for="setbackDrop" class="text-xs font-medium text-teal-900">Zníženie teploty</label>
+                    <span id="setbackDropLabel" class="text-xs font-bold text-teal-800">-3 °C</span>
+                  </div>
+                  <input id="setbackDrop" type="range" min="1" max="5" step="0.5" value="3" class="w-full cursor-pointer">
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- PRAVÝ STĹPEC: STICKY VÝSLEDKOVÝ PANEL -->
+      <div class="lg:col-span-5 sticky-panel lg:sticky lg:top-6 space-y-5">
+
+        <!-- Hlavná karta výsledkov -->
+        <section class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-md print-break-inside-avoid">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-lg font-bold text-slate-900">Výsledky výpočtu</h2>
+            <span class="text-xs font-medium text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">Orientačný model</span>
+          </div>
+
+          <!-- KPI mriežka -->
+          <div class="grid grid-cols-2 gap-3 mb-5">
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="text-xs text-slate-500 font-medium">Tepelná strata</div>
+              <div id="outHeatLoss" class="text-xl sm:text-2xl font-bold text-slate-900 mt-0.5">— kW</div>
+              <div id="outVolume" class="text-[11px] text-slate-400 mt-0.5">Objem: — m³</div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="text-xs text-slate-500 font-medium">Ročná potreba tepla</div>
+              <div id="outAnnualHeat" class="text-xl sm:text-2xl font-bold text-slate-900 mt-0.5">— kWh</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">po solárnych ziskoch</div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-sky-50 border border-sky-100">
+              <div class="text-xs text-sky-700 font-medium">Odhad nákladov (bez reg.)</div>
+              <div id="outCostNoSmartYear" class="text-xl sm:text-2xl font-bold text-sky-900 mt-0.5">— €</div>
+              <div id="outCostNoSmartMonth" class="text-[11px] text-sky-700 mt-0.5">— € / mesiac</div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200">
+              <div class="text-xs text-emerald-700 font-semibold">Úspora so smart reguláciou</div>
+              <div id="outSavingsYear" class="text-xl sm:text-2xl font-bold text-emerald-800 mt-0.5">— €</div>
+              <div id="outSavingsMeta" class="text-[11px] text-emerald-700 mt-0.5">— € / mes. (— %)</div>
+            </div>
+          </div>
+
+          <!-- Vizuálne porovnanie (stĺpcový / progress graf) -->
+          <div class="pt-4 border-t border-slate-100 space-y-3.5">
+            <h3 class="text-sm font-semibold text-slate-800">Porovnanie mesačných nákladov (€ / mesiac)</h3>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-600 font-medium">Súčasné platby (všetky energie)</span>
+                <span id="barCurrentVal" class="font-bold text-slate-800">180 €</span>
+              </div>
+              <div class="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden">
+                <div id="barCurrent" class="h-full bg-slate-400 rounded-full transition-all duration-300" style="width: 100%"></div>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-sky-800 font-medium">Kúrenie bez smart regulácie</span>
+                <span id="barNoSmartVal" class="font-bold text-sky-900">— €</span>
+              </div>
+              <div class="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden">
+                <div id="barNoSmart" class="h-full bg-sky-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-emerald-800 font-semibold">Kúrenie so smart reguláciou</span>
+                <span id="barSmartVal" class="font-bold text-emerald-800">— €</span>
+              </div>
+              <div class="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden">
+                <div id="barSmart" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Technický súhrn U-hodnôt -->
+          <div class="mt-5 pt-4 border-t border-slate-100">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5">Vypočítané U-hodnoty (W/m²K)</h3>
+            <div class="grid grid-cols-4 gap-2 text-center">
+              <div class="bg-slate-50 rounded-lg py-2 px-1 border border-slate-100">
+                <div class="text-[10px] text-slate-500">Steny</div>
+                <div id="uWallOut" class="text-xs font-bold text-slate-800">—</div>
+              </div>
+              <div class="bg-slate-50 rounded-lg py-2 px-1 border border-slate-100">
+                <div class="text-[10px] text-slate-500">Strop</div>
+                <div id="uRoofOut" class="text-xs font-bold text-slate-800">—</div>
+              </div>
+              <div class="bg-slate-50 rounded-lg py-2 px-1 border border-slate-100">
+                <div class="text-[10px] text-slate-500">Podlaha</div>
+                <div id="uFloorOut" class="text-xs font-bold text-slate-800">—</div>
+              </div>
+              <div class="bg-slate-50 rounded-lg py-2 px-1 border border-slate-100">
+                <div class="text-[10px] text-slate-500">Okná</div>
+                <div id="uWinOut" class="text-xs font-bold text-slate-800">—</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Odporúčaná optimalizácia -->
+        <section class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm print-break-inside-avoid">
+          <div class="flex items-center gap-2 mb-3">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-teal-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+            <h2 class="text-base font-bold text-slate-900">Odporúčaná optimalizácia</h2>
+          </div>
+          <ul id="recommendationsList" class="space-y-2.5 text-sm text-slate-700">
+            <!-- Dynamicky generované cez JS -->
+          </ul>
+          <p class="text-[11px] text-slate-400 mt-4 leading-relaxed">
+            * Výpočet je orientačný a slúži na rýchle porovnanie pri obhliadke. Skutočná spotreba závisí od lokality, tuhosti zimy, tepelných mostov a zvyklostí obyvateľov.
+          </p>
+        </section>
+
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // Predvolené orientačné fyzikálne konštanty a ceny energií (SK)
+    const WALL_LAMBDA = {
+      brick: 0.35,      // tehla (W/mK)
+      aac: 0.14,        // pórobetón (W/mK)
+      concrete: 1.50    // betón (W/mK)
+    };
+
+    const INS_LAMBDA = {
+      eps: 0.038,
+      wool: 0.036
+    };
+
+    const WINDOW_U = {
+      single: 4.5,
+      double: 1.35,
+      triple: 0.85
+    };
+
+    const FRAME_FACTOR = {
+      plastic: 1.0,
+      wood: 1.02,
+      alu: 1.08,
+      old: 1.25
+    };
+
+    // Zdroje tepla: účinnosť / COP a orientačná cena za 1 kWh vstupnej energie (€)
+    const HEAT_SOURCES = {
+      gas:      { label: 'Plyn',               cop: 0.90, pricePerKwh: 0.075 },
+      electric: { label: 'Elektrina',          cop: 0.98, pricePerKwh: 0.185 },
+      hp:       { label: 'Tepelné čerpadlo',   cop: 3.20, pricePerKwh: 0.185 },
+      mats:     { label: 'Elektrické rohože',  cop: 0.98, pricePerKwh: 0.185 },
+      pellets:  { label: 'Peletky',            cop: 0.85, pricePerKwh: 0.095 },
+      solid:    { label: 'Tuhé palivo / pec',  cop: 0.70, pricePerKwh: 0.055 }
+    };
+
+    // Pomocné funkcie na prácu s DOM
+    const el = (id) => document.getElementById(id);
+    const fmt = (num, dec = 0) =>
+      Number(num).toLocaleString('sk-SK', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+
+    function toggleConditionalFields() {
+      const hasWallIns = el('wallInsType').value !== 'none';
+      el('wallInsThicknessWrap').style.opacity = hasWallIns ? '1' : '0.45';
+      el('wallInsThickness').disabled = !hasWallIns;
+
+      const hasFloorIns = el('floorInsulated').value === 'yes';
+      el('floorInsThicknessWrap').style.opacity = hasFloorIns ? '1' : '0.45';
+      el('floorInsThickness').disabled = !hasFloorIns;
+
+      const smartOn = el('smartEnabled').checked;
+      el('smartControls').style.opacity = smartOn ? '1' : '0.45';
+      el('setbackHours').disabled = !smartOn;
+      el('setbackDrop').disabled = !smartOn;
+    }
+
+    function calculate() {
+      toggleConditionalFields();
+
+      // 1. Vstupy
+      const area = Math.max(20, parseFloat(el('area').value) || 120);
+      const height = Math.max(2.0, parseFloat(el('ceilingHeight').value) || 2.6);
+      const targetTemp = parseFloat(el('targetTemp').value) || 21;
+      el('targetTempLabel').textContent = `${fmt(targetTemp, 1)} °C`;
+
+      const wallType = el('wallType').value;
+      const wallThickM = Math.max(0.1, (parseFloat(el('wallThickness').value) || 30) / 100);
+      const wallInsType = el('wallInsType').value;
+      const wallInsThickM = wallInsType === 'none' ? 0 : Math.max(0, (parseFloat(el('wallInsThickness').value) || 0) / 100);
+      const roofInsThickM = Math.max(0, (parseFloat(el('roofInsThickness').value) || 0) / 100);
+      const floorInsulated = el('floorInsulated').value === 'yes';
+      const floorInsThickM = floorInsulated ? Math.max(0, (parseFloat(el('floorInsThickness').value) || 0) / 100) : 0;
+
+      const winFrame = el('windowFrame').value;
+      const winGlass = el('windowGlass').value;
+      const winArea = Math.max(1, parseFloat(el('windowArea').value) || 22);
+      const southShare = parseFloat(el('southShare').value) || 0;
+      const eastShare = parseFloat(el('eastShare').value) || 0;
+      el('southShareLabel').textContent = `${southShare} %`;
+      el('eastShareLabel').textContent = `${eastShare} %`;
+
+      const heatSourceKey = el('heatSource').value;
+      const heatDist = el('heatDistribution').value;
+      const auxHeat = el('auxHeat').value;
+      const hasPV = el('hasPV').checked;
+      const hasSolar = el('hasSolar').checked;
+      const hasWind = el('hasWind').checked;
+
+      const currentMonthly = Math.max(0, parseFloat(el('currentMonthlyCost').value) || 0);
+      const manualAnnualKwh = parseFloat(el('currentAnnualKwh').value);
+
+      const smartEnabled = el('smartEnabled').checked;
+      const setbackHours = parseFloat(el('setbackHours').value) || 8;
+      const setbackDrop = parseFloat(el('setbackDrop').value) || 3;
+      el('setbackHoursLabel').textContent = `${setbackHours} hod.`;
+      el('setbackDropLabel').textContent = `-${fmt(setbackDrop, 1)} °C`;
+
+      // 2. Výpočet U-hodnôt (W/m²K)
+      const rSiSe = 0.17; // tepelný odpor prestupu
+      const rWall = rSiSe + (wallThickM / WALL_LAMBDA[wallType]) + (wallInsThickM > 0 ? wallInsThickM / INS_LAMBDA[wallInsType] : 0);
+      const uWall = 1 / rWall;
+
+      const rRoof = 0.14 + 0.35 + (roofInsThickM / 0.038);
+      const uRoof = 1 / rRoof;
+
+      const rFloor = 0.17 + 0.45 + (floorInsThickM / 0.036);
+      // Redukčný faktor zeme (podlaha na teréne má menší teplotný spád)
+      const uFloor = 1 / rFloor;
+
+      const uWin = WINDOW_U[winGlass] * FRAME_FACTOR[winFrame];
+
+      // 3. Geometria objektu (zjednodušený obdĺžnikový model pre 1–2 podlažia)
+      const volume = area * height;
+      const side = Math.sqrt(area);
+      const perimeter = side * 4 * 1.1; // mierny koeficient členitosti
+      const grossWallArea = perimeter * height;
+      const netWallArea = Math.max(10, grossWallArea - winArea);
+
+      // Výpočtová vonkajšia teplota (SK priemer / podhorie napr. Liptov cca -13 °C)
+      const tExtDesign = -13;
+      const deltaTDesign = targetTemp - tExtDesign;
+
+      // Tepelné straty prestupom (W/K)
+      const hTransmission =
+        (netWallArea * uWall) +
+        (area * uRoof) +
+        (area * uFloor * 0.55) +
+        (winArea * uWin);
+
+      // Tepelná strata vetraním (W/K): výmena vzduchu cca 0.4/h
+      const hVentilation = 0.34 * 0.4 * volume;
+      const hTotal = hTransmission + hVentilation;
+
+      // Návrhová tepelná strata objektu (kW)
+      const designHeatLossKw = (hTotal * deltaTDesign) / 1000;
+
+      // 4. Ročná potreba tepla (kWh/rok) pomocou dennostupňov (HDD)
+      // Pre 21 °C je pre SK / severnú oblasť cca 3800 HDD; každých ±1 °C upraví HDD približne o 210
+      const hdd = Math.max(2000, 3800 + (targetTemp - 21) * 210);
+      const grossAnnualHeatKwh = (hTotal * hdd * 24) / 1000;
+
+      // Solárne zisky z južných a východných okien (orientačne kWh/rok počas vykurovacej sezóny)
+      const southArea = winArea * (southShare / 100);
+      const eastArea = winArea * (eastShare / 100);
+      const glassSolarFactor = winGlass === 'triple' ? 0.52 : (winGlass === 'double' ? 0.62 : 0.70);
+      const solarGainsKwh = (southArea * 170 + eastArea * 95) * glassSolarFactor;
+
+      // Prínos prídavného kúrenia (krb / piecka) - znižuje potrebu z hlavného zdroja
+      const auxReduction = auxHeat === 'fireplace' ? 0.14 : (auxHeat === 'stove' ? 0.10 : 0);
+
+      let netAnnualHeatKwh = Math.max(800, (grossAnnualHeatKwh - solarGainsKwh) * (1 - auxReduction));
+      if (!isNaN(manualAnnualKwh) && manualAnnualKwh > 0) {
+        netAnnualHeatKwh = manualAnnualKwh;
+      }
+
+      // 5. Cena bez smart regulácie
+      const source = HEAT_SOURCES[heatSourceKey];
+      let purchasedEnergyKwh = netAnnualHeatKwh / source.cop;
+
+      // Doplnkové zdroje energie (orientačný podiel zníženia nakúpenej energie na kúrenie)
+      let renewableFactor = 1.0;
+      if (hasPV) renewableFactor -= 0.15;
+      if (hasSolar) renewableFactor -= 0.08;
+      if (hasWind) renewableFactor -= 0.07;
+      renewableFactor = Math.max(0.55, renewableFactor);
+
+      const annualCostNoSmart = purchasedEnergyKwh * renewableFactor * source.pricePerKwh;
+      const monthlyCostNoSmart = annualCostNoSmart / 12;
+
+      // 6. Úspora pri smart regulácii (útlm cez deň + zónová regulácia)
+      // Reálna úspora závisí od zotrvačnosti (podlahovka vs radiátory/rohože) a dĺžky/hĺbky útlmu
+      let inertiaFactor = 1.0;
+      if (heatDist === 'radiators' || heatDist === 'mats') inertiaFactor = 1.15;
+      else if (heatDist === 'combo') inertiaFactor = 1.05;
+      else if (heatDist === 'underfloor') inertiaFactor = 0.85;
+
+      let savingsPct = 0;
+      if (smartEnabled) {
+        // Zónová regulácia základ ~5 % + útlm podľa hodín a °C
+        const setbackPct = (setbackHours / 24) * setbackDrop * 7.5 * inertiaFactor;
+        savingsPct = Math.min(25, Math.max(8, 5 + setbackPct));
+      }
+
+      const annualSavingsEur = annualCostNoSmart * (savingsPct / 100);
+      const monthlySavingsEur = annualSavingsEur / 12;
+      const annualCostSmart = annualCostNoSmart - annualSavingsEur;
+      const monthlyCostSmart = annualCostSmart / 12;
+
+      // 7. Vykreslenie výsledkov
+      el('outHeatLoss').textContent = `${fmt(designHeatLossKw, 1)} kW`;
+      el('outVolume').textContent = `Objem: ${fmt(volume, 0)} m³`;
+      el('outAnnualHeat').textContent = `${fmt(netAnnualHeatKwh, 0)} kWh`;
+      el('outCostNoSmartYear').textContent = `${fmt(annualCostNoSmart, 0)} €`;
+      el('outCostNoSmartMonth').textContent = `${fmt(monthlyCostNoSmart, 0)} € / mesiac`;
+      el('outSavingsYear').textContent = `${fmt(annualSavingsEur, 0)} €`;
+      el('outSavingsMeta').textContent = `${fmt(monthlySavingsEur, 0)} € / mes. (${fmt(savingsPct, 0)} %)`;
+
+      // U-hodnoty
+      el('uWallOut').textContent = fmt(uWall, 2);
+      el('uRoofOut').textContent = fmt(uRoof, 2);
+      el('uFloorOut').textContent = fmt(uFloor, 2);
+      el('uWinOut').textContent = fmt(uWin, 2);
+
+      // Graf (mierka podľa najvyššej mesačnej hodnoty)
+      const maxBarVal = Math.max(10, currentMonthly, monthlyCostNoSmart, monthlyCostSmart);
+      el('barCurrentVal').textContent = `${fmt(currentMonthly, 0)} €`;
+      el('barNoSmartVal').textContent = `${fmt(monthlyCostNoSmart, 0)} €`;
+      el('barSmartVal').textContent = `${fmt(monthlyCostSmart, 0)} €`;
+
+      el('barCurrent').style.width = `${Math.min(100, (currentMonthly / maxBarVal) * 100)}%`;
+      el('barNoSmart').style.width = `${Math.min(100, (monthlyCostNoSmart / maxBarVal) * 100)}%`;
+      el('barSmart').style.width = `${Math.min(100, (monthlyCostSmart / maxBarVal) * 100)}%`;
+
+      // 8. Dynamické odporúčania na optimalizáciu
+      const recs = [];
+
+      if (roofInsThickM < 0.25) {
+        recs.push('<strong>Dozateplenie stropu/strechy:</strong> Izolácia pod 25 cm spôsobuje vysoké úniky tepla smerom nahor. Dozateplením na 30–35 cm dosiahnete najrýchlejšiu návratnosť.');
+      }
+      if (wallInsType === 'none' || wallInsThickM < 0.12) {
+        recs.push('<strong>Obvodové steny:</strong> Zvážte zateplenie (aspoň 15 cm EPS alebo minerálnej vaty) – výrazne zníži tepelnú stratu aj prehrievanie v lete.');
+      }
+      if ((heatSourceKey === 'mats' || heatSourceKey === 'electric') && !hasPV) {
+        recs.push('<strong>Elektrické kúrenie bez FV:</strong> Odporúčame doplniť fotovoltiku (FV) a presnú zónovú reguláciu cez Zigbee termostaty/relé v Home Assistantovi.');
+      }
+      if (southShare >= 35 && winArea >= 18) {
+        recs.push('<strong>Automatické tienenie južných okien:</strong> Pri veľkej ploche okien na juh odporúčame v Home Assistantovi automatické naklápanie vonkajších žalúzií pri prehrievaní interiéru.');
+      }
+      if (winGlass === 'single' || winFrame === 'old') {
+        recs.push('<strong>Výmena alebo pretesnenie okien:</strong> Staré okná majú vysoký súčiniteľ U. Trojsklo dokáže znížiť straty cez okná takmer o polovicu.');
+      }
+      if (targetTemp >= 22) {
+        recs.push('<strong>Zníženie cieľovej teploty o 1 °C:</strong> Zníženie z ' + fmt(targetTemp, 1) + ' °C na ' + fmt(targetTemp - 1, 1) + ' °C ušetrí približne 5–6 % nákladov na vykurovanie bez straty komfortu.');
+      }
+      if (!smartEnabled) {
+        recs.push('<strong>Zapnite smart útlm:</strong> Pri dennej neprítomnosti (práca, hostia na lyžovačke) dokáže zónová regulácia v Home Assistantovi znížiť účty o 10–25 %.');
+      } else {
+        recs.push('<strong>Home Assistant + Zigbee zónová regulácia:</strong> Pomocou Zigbee termostatických hlavíc/termostatov a senzorov vlhkosti/teploty viete automaticky ovládať každú izbu zvlášť lokálne bez cloudu.');
+      }
+
+      const ul = el('recommendationsList');
+      ul.innerHTML = recs.map(r => `
+        <li class="flex items-start gap-2.5">
+          <span class="mt-1.5 w-1.5 h-1.5 rounded-full bg-teal-600 shrink-0"></span>
+          <span>${r}</span>
+        </li>
+      `).join('');
+    }
+
+    // Event listenery na okamžitý prepočet
+    document.querySelectorAll('input, select').forEach(node => {
+      node.addEventListener('input', calculate);
+      node.addEventListener('change', calculate);
+    });
+
+    // Tlač / PDF
+    el('btnPrint').addEventListener('click', () => {
+      window.print();
+    });
+
+    // Reset na predvolené hodnoty
+    el('btnReset').addEventListener('click', () => {
+      el('area').value = 120;
+      el('ceilingHeight').value = 2.6;
+      el('targetTemp').value = 21;
+      el('wallType').value = 'brick';
+      el('wallThickness').value = 30;
+      el('wallInsType').value = 'eps';
+      el('wallInsThickness').value = 15;
+      el('roofInsThickness').value = 30;
+      el('floorInsulated').value = 'yes';
+      el('floorInsThickness').value = 10;
+      el('windowFrame').value = 'plastic';
+      el('windowGlass').value = 'triple';
+      el('windowArea').value = 22;
+      el('southShare').value = 40;
+      el('eastShare').value = 20;
+      el('heatSource').value = 'gas';
+      el('heatDistribution').value = 'underfloor';
+      el('auxHeat').value = 'none';
+      el('hasPV').checked = false;
+      el('hasSolar').checked = false;
+      el('hasWind').checked = false;
+      el('currentMonthlyCost').value = 180;
+      el('currentAnnualKwh').value = '';
+      el('smartEnabled').checked = true;
+      el('setbackHours').value = 8;
+      el('setbackDrop').value = 3;
+      calculate();
+    });
+
+    // Prvý výpočet pri načítaní stránky
+    window.addEventListener('DOMContentLoaded', calculate);
+  </script>
+</body>
+</html>
